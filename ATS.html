@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Weekly Huddle Auto Fetch</title>
+<style>
+  body { font-family: Arial, sans-serif; padding: 20px; }
+  table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+  th, td { border: 1px solid #ccc; padding: 8px; }
+  th { background: #eee; }
+</style>
+</head>
+<body>
+
+<h2>Weekly Huddle – Auto Loaded by Week Number</h2>
+<p id="status">Loading...</p>
+<div id="result"></div>
+
+<script>
+
+// ORIGINAL Google CSV link
+const sheetUrl =
+  "https://docs.google.com/spreadsheets/d/e/2PACX-1vRZ8TPFZMXKZyE0VMSc7w6ztplbX0FcgUZ49SOQv7xwnP6JrDUgMgKk1GwHaTdKj8vnrPQb0yWv_4-g/pub?gid=0&single=true&output=csv";
+
+// PROXY so it works locally:
+const csvUrl = "https://corsproxy.io/?" + encodeURIComponent(sheetUrl);
+
+// --- get ISO week ---
+function getISOWeekNumber(date = new Date()) {
+  const temp = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+  const dayNum = temp.getUTCDay() || 7;
+  temp.setUTCDate(temp.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(temp.getUTCFullYear(), 0, 1));
+  return Math.ceil(((temp - yearStart) / 86400000 + 1) / 7);
+}
+
+// --- simple CSV parse ---
+function parseCSV(text) {
+  return text.split("\n").map(row =>
+    row.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/)
+       .map(cell => cell.replace(/^"|"$/g, ""))
+  );
+}
+
+async function loadWeek() {
+  const week = getISOWeekNumber();
+  document.getElementById("status").innerText =
+    "Looking for Week: " + week;
+
+  try {
+    const resp = await fetch(csvUrl);
+    const csv = await resp.text();
+    const rows = parseCSV(csv);
+
+    const colA = 0; // week number
+    const colB = 1; // topic
+    const colD = 3; // talking points
+
+    const dataRow = rows.find(r => r[colA] === String(week));
+
+    if (!dataRow) {
+      document.getElementById("result").innerHTML =
+        "<p>No row found for week " + week + ".</p>";
+      return;
+    }
+
+    const table = `
+      <table>
+        <tr><th>Huddle Topic</th><th>Talking Points</th></tr>
+        <tr>
+          <td>${dataRow[colB]}</td>
+          <td>${dataRow[colD]}</td>
+        </tr>
+      </table>
+    `;
+
+    document.getElementById("result").innerHTML = table;
+    document.getElementById("status").innerText =
+      "Loaded week " + week + " successfully.";
+
+  } catch (err) {
+    document.getElementById("status").innerText =
+      "Error: " + err.message;
+  }
+}
+
+loadWeek();
+</script>
+
+</body>
+</html>
+
+
+
